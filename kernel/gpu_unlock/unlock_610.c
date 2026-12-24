@@ -655,10 +655,14 @@ static int unlock_transaction_claim(struct unlock_transaction_work *work)
 	     (diag_pci_word(work, false, work->pdev->pm_cap + PCI_PM_CTRL, &pmcsr) ||
 	      !gpu_unlock_pmcsr_d0(pmcsr))))
 		return GU_RESULT(-EOPNOTSUPP);
-	if ((work->pdev->dev_flags & PCI_DEV_FLAGS_NO_FLR_RESET) ||
-	    !pci_is_pcie(work->pdev) ||
-	    diag_pci_dword(work, true, PCI_EXP_DEVCAP, &cap) ||
-	    !(cap & PCI_EXP_DEVCAP_FLR))
+	if (!pci_is_pcie(work->pdev) ||
+	    diag_pci_dword(work, true, PCI_EXP_DEVCAP, &cap))
+		return GU_RESULT(-EOPNOTSUPP);
+	/* Turing skips FLR (stage=flr_skipped), and datacenter SKUs such as
+	 * T4G (0x1eb4) do not advertise PF-level PCI_EXP_DEVCAP_FLR. */
+	if (!work->card->family->turing_layout &&
+	    ((work->pdev->dev_flags & PCI_DEV_FLAGS_NO_FLR_RESET) ||
+	     !(cap & PCI_EXP_DEVCAP_FLR)))
 		return GU_RESULT(-EOPNOTSUPP);
 	if (diag_pci_word(work, false, PCI_COMMAND, &command) || command == 0xffff)
 		return GU_RESULT(-ENODEV);
