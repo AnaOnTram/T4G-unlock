@@ -25,7 +25,7 @@ to redo when NVIDIA releases a new driver.
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | **Ampere** (RTX 30)       | RTX 3050, 3060, 3060 Ti, 3070, 3070 Ti, 3080, 3080 Ti, 3090, 3090 Ti, plus RTX 3070/3080 Laptop GPUs                   | Stable, 100+ user reports |
 | **Ada Lovelace** (RTX 40) | RTX 4060, 4060 Ti, 4070, 4070 SUPER, 4070 Ti, 4070 Ti SUPER, 4080, 4080 SUPER, 4090, 4090 D, RTX 4050/4060 Laptop GPUs | Experimental              |
-| **Turing** (RTX 20)       | RTX 2060, 2060 SUPER, 2070, 2070 SUPER, 2080, 2080 SUPER, 2080 Ti, Titan RTX                                           | Experimental              |
+| **Turing** (RTX 20 / T4G) | RTX 2060, 2060 SUPER, 2070, 2070 SUPER, 2080, 2080 SUPER, 2080 Ti, Titan RTX, **NVIDIA T4G (`10de:1eb4`)** | Experimental (T4G verified ~4×) |
 | Blackwell (RTX 50)        |                                                                                                                        | Not supported             |
 
 Laptops only stay unlocked if the dedicated GPU is never fully powered off.  
@@ -57,6 +57,9 @@ Dense matrix multiply (FP32 accumulation, stock power limits):
 | RTX 4070 Ti | 81 TFLOPS | 150 TFLOPS | +84% |
 | RTX 4080 | 104 TFLOPS | 193 TFLOPS | +87% |
 | RTX 4090 | 165 TFLOPS | 329 TFLOPS | +100% (peak MMA rate) |
+| **NVIDIA T4G (70 W, `10de:1eb4`)** | **16.0 TFLOPS (FP16) / 32.0 TOPS (INT8)** | **63.9 TFLOPS (FP16) / 126.2 TOPS (INT8)** | **+299% (~4×, matches Tesla T4)** |
+
+> **Fork note — NVIDIA T4G (`10de:1eb4`) 4× Tensor Core unlock:** This fork includes upstream Turing PR `#294` (two-write chain `tu102-v67-2w`), `TU104(0x1eb4)` support in `recipes.c`, and a Turing FLR capability-check fix in `unlock_610.c` (T4G does not advertise PF-level PCIe FLR, and Turing skips FLR anyway). See [`docs/NVIDIA T4G (0x1eb4) Unlock.md`](docs/NVIDIA%20T4G%20(0x1eb4)%20Unlock.md) for the full BAR0 fuse/register analysis, complete boot logs, benchmarks, and step-by-step installation guide (including Ubuntu 26.04 `dracut` setup).
 
 The RTX 4090 runs out of power before it runs out of tensor cores, so large
 GEMMs at stock power limits gain much less than the peak rate suggests.
@@ -87,10 +90,12 @@ users have filed, where you can find full benchmark details and post your own.
 First run:
 
 ```sh
-git clone https://github.com/Zagitta/gpu-unlock
+git clone https://github.com/AnaOnTram/gpu-unlock
 cd gpu-unlock
 make install
 ```
+
+> **Ubuntu 26.04 / `dracut` & NVIDIA T4G (`10de:1eb4`) note:** Ubuntu 26.04 uses `dracut` rather than `initramfs-tools`. Ensure `/usr/lib/dracut/dracut.conf.d/gpu-unlock.conf` is installed (`sudo make install-dracut`) and rebuild with `sudo dracut --force /boot/initrd.img-$(uname -r) $(uname -r)`. Target the T4G explicitly via `gpu_unlock.targets=0000:01:00.0` (substitute your `lspci -D -d 10de:1eb4` address) and perform a **cold power-off/power-on** (not a warm reboot). Full step-by-step instructions, verification commands, and rollback steps are in [`docs/NVIDIA T4G (0x1eb4) Unlock.md`](docs/NVIDIA%20T4G%20(0x1eb4)%20Unlock.md).
 
 Then append `gpu_unlock.targets=all` to your kernel command line, keeping
 existing options:
